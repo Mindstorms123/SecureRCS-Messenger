@@ -13,6 +13,10 @@ import com.securercs.messenger.data.repository.MessengerRepository
 import com.securercs.messenger.ui.navigation.AppNavigation
 import com.securercs.messenger.ui.theme.SecureRCSMessengerTheme
 
+object NavigationState {
+    var conversationIdToOpen: String? = null
+}
+
 class MainActivity : ComponentActivity() {
     private val requiredPermissions = mutableListOf(
         Manifest.permission.READ_CONTACTS,
@@ -30,6 +34,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         MessengerRepository.init(this)
         requestPermissions()
+
+        // Handle intent extras from notification click
+        if (intent.getBooleanExtra("open_chat", false)) {
+            NavigationState.conversationIdToOpen = intent.getStringExtra("conversation_id")
+        }
+
         setContent {
             SecureRCSMessengerTheme {
                 AppNavigation()

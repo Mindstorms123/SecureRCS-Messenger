@@ -11,10 +11,12 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.securercs.messenger.NavigationState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHost
 import androidx.navigation.NavHostController
@@ -51,6 +53,17 @@ fun AppNavigation() {
     val startDestination = if (connectedServices.isEmpty()) Screen.Login.route else Screen.Conversations.route
 
     var currentRoute by remember { mutableStateOf(startDestination) }
+
+    // Handle notification click navigation
+    LaunchedEffect(NavigationState.conversationIdToOpen) {
+        NavigationState.conversationIdToOpen?.let { conversationId ->
+            navController.navigate(Screen.Chat.createRoute(conversationId)) {
+                popUpTo(Screen.Conversations.route) { saveState = true }
+                launchSingleTop = true
+            }
+            NavigationState.conversationIdToOpen = null
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         NavHost(

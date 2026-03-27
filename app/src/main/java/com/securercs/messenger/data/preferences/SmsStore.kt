@@ -189,4 +189,29 @@ class SmsStore(context: Context) {
             Log.e("SmsStore", "Fehler beim Löschen der SMS: ${e.message}")
         }
     }
+
+    fun clearSmsForNumber(phoneNumber: String) {
+        try {
+            val allPrefs = prefs.all
+            val editor = prefs.edit()
+
+            for ((key, value) in allPrefs) {
+                if (key.startsWith("sms_") && value is String) {
+                    val parts = value.split("|")
+                    if (parts.isNotEmpty() && parts[0] == phoneNumber) {
+                        editor.remove(key)
+                    }
+                }
+            }
+            editor.commit()
+
+            // Invalidate caches
+            messageCache = messageCache?.filterKeys { it != phoneNumber }?.toMutableMap()
+            conversationCache = null
+
+            Log.d("SmsStore", "Chat für $phoneNumber gelöscht")
+        } catch (e: Exception) {
+            Log.e("SmsStore", "Fehler beim Löschen des SMS-Chats: ${e.message}")
+        }
+    }
 }

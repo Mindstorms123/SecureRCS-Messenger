@@ -1,8 +1,14 @@
 package com.securercs.messenger.ui.screens.chat
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +24,8 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +71,36 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var showMenuDropdown by remember { mutableStateOf(false) }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val cursor = context.contentResolver.query(uri, null, null, null, null)
+                cursor?.use { c ->
+                    if (c.moveToFirst()) {
+                        val displayName = c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                        val attachmentMessage = "[Anhang: $displayName]"
+
+                        if (conversation.value != null && (conversation.value!!.service == "sms" || conversation.value!!.id.startsWith("sms_"))) {
+                            val phoneNumber = conversation.value!!.contactHandle
+                            scope.launch {
+                                val smsStore = SmsStore(context)
+                                smsStore.addSmsMessage(phoneNumber, attachmentMessage, isOutgoing = true)
+                                snackbarHostState.showSnackbar("Datei hinzugefügt")
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Fehler beim Laden der Datei")
+                }
+            }
+        }
+    }
 
     LaunchedEffect(conversationId) {
         // Load conversation and messages
@@ -127,11 +165,59 @@ fun ChatScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {}) {
+                    IconButton(onClick = {
+                        if (isSms && conversation.value != null) {
+                            val phoneNumber = conversation.value!!.contactHandle
+                            try {
+                                val intent = Intent(Intent.ACTION_CALL).apply {
+                                    data = Uri.parse("tel:$phoneNumber")
+                                }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Anruf nicht möglich: ${e.message}")
+                                }
+                            }
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Anrufe nur für SMS verfügbar")
+                            }
+                        }
+                    }) {
                         Icon(Icons.Default.Call, contentDescription = "Anruf")
                     }
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Mehr")
+                    Box {
+                        IconButton(onClick = { showMenuDropdown = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Mehr")
+                        }
+                        DropdownMenu(
+                            expanded = showMenuDropdown,
+                            onDismissRequest = { showMenuDropdown = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Chat löschen") },
+                                onClick = {
+                                    scope.launch {
+                                        if (isSms && conversation.value != null) {
+                                            val smsStore = SmsStore(context)
+                                            smsStore.clearSmsForNumber(conversation.value!!.contactHandle)
+                                            snackbarHostState.showSnackbar("Chat gelöscht")
+                                            onBackClick()
+                                        }
+                                    }
+                                    showMenuDropdown = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Info") },
+                                onClick = {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Chat mit ${conversation.value?.contactName}")
+                                    }
+                                    showMenuDropdown = false
+                                }
+                            )
+                        }
                     }
                 }
             )
@@ -170,7 +256,15 @@ fun ChatScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = {}) {
+                IconButton(onClick = {
+                    if (isSms) {
+                        filePickerLauncher.launch("*/*")
+                    } else {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Anhänge nur für SMS verfügbar")
+                        }
+                    }
+                }) {
                     Icon(
                         Icons.Default.AttachFile,
                         contentDescription = "Datei anhängen",

@@ -2,6 +2,7 @@ package com.securercs.messenger.service
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.os.Build
 import android.provider.Telephony
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.securercs.messenger.MainActivity
 import com.securercs.messenger.R
 import com.securercs.messenger.data.preferences.SmsStore
 
@@ -64,6 +66,20 @@ class SmsReceiver : BroadcastReceiver() {
             notificationManager.createNotificationChannel(channel)
         }
 
+        // Create intent to open chat when notification is tapped
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("conversation_id", "sms_$sender")
+            putExtra("open_chat", true)
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            sender.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         // Build notification
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -73,6 +89,7 @@ class SmsReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVibrate(longArrayOf(0, 500, 250, 500))
+            .setContentIntent(pendingIntent)
             .build()
 
         notificationManager.notify(NOTIFICATION_ID, notification)

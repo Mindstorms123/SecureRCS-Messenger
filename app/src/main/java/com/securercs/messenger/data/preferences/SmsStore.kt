@@ -24,18 +24,23 @@ data class SmsConversation(
 class SmsStore(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("sms_store", Context.MODE_PRIVATE)
     private val formatter = DateTimeFormatter.ofPattern("HH:mm")
+    private var messageCache: Map<String, List<SmsMessage>>? = null
+    private var conversationCache: List<SmsConversation>? = null
 
     fun addSmsMessage(phoneNumber: String, message: String, isOutgoing: Boolean) {
         try {
             val timestamp = LocalDateTime.now().format(formatter)
-            val id = System.currentTimeMillis().toString()
 
             // Speichere jede SMS einzeln mit eindeutigem Key
             val key = "sms_${System.currentTimeMillis()}_${phoneNumber.hashCode()}"
             val smsData = "$phoneNumber|$message|$timestamp|$isOutgoing"
-            prefs.edit().putString(key, smsData).apply()
+            prefs.edit().putString(key, smsData).commit()
 
             Log.d("SmsStore", "SMS gespeichert: $phoneNumber - $message")
+
+            // Invalidate caches
+            messageCache = null
+            conversationCache = null
         } catch (e: Exception) {
             Log.e("SmsStore", "Fehler beim Speichern der SMS: ${e.message}")
         }
@@ -43,6 +48,10 @@ class SmsStore(context: Context) {
 
     fun getSmsMessages(phoneNumber: String): List<SmsMessage> {
         return try {
+            // Check cache first
+            messageCache?.get(phoneNumber)?.let { return it }
+
+            // Load from SharedPreferences if not cached
             val messages = mutableListOf<SmsMessage>()
             val allPrefs = prefs.all
 
@@ -62,30 +71,69 @@ class SmsStore(context: Context) {
                     }
                 }
             }
-            messages
+
+            // Update cache with all messages for all numbers
+            if (messageCache == null) {
+                messageCache = buildMessageCache()
+            }
+
+            messageCache?.get(phoneNumber) ?: messages
         } catch (e: Exception) {
             Log.e("SmsStore", "Fehler beim Laden der SMS: ${e.message}")
             emptyList()
         }
     }
 
+    private fun buildMessageCache(): Map<String, List<SmsMessage>> {
+        val cache = mutableMapOf<String, MutableList<SmsMessage>>()
+        val allPrefs = prefs.all
+
+        for ((key, value) in allPrefs) {
+            if (key.startsWith("sms_") && value is String) {
+                try {
+                    val parts = value.split("|")
+                    if (parts.size >= 4) {
+                        val phoneNumber = parts[0]
+                        cache.getOrPut(phoneNumber) { mutableListOf() }.add(
+                            SmsMessage(
+                                id = key,
+                                phoneNumber = phoneNumber,
+                                message = parts[1],
+                                timestamp = parts[2],
+                                isOutgoing = parts[3].toBoolean()
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.w("SmsStore", "Fehler beim Parsen von SMS: $value")
+                }
+            }
+        }
+
+        return cache
+    }
+
     fun getSmsConversations(): List<SmsConversation> {
         return try {
-            val messages = getSmsMessagesAll()
-            val phoneNumbers = messages.map { it.phoneNumber }.distinct()
+            // Check cache first
+            conversationCache?.let { return it }
 
-            phoneNumbers.mapNotNull { phoneNumber ->
-                val phoneMessages = messages.filter { it.phoneNumber == phoneNumber }
-                if (phoneMessages.isNotEmpty()) {
-                    val lastMsg = phoneMessages.lastOrNull()
-                    SmsConversation(
-                        phoneNumber = phoneNumber,
-                        lastMessage = lastMsg?.message ?: "",
-                        lastMessageTime = lastMsg?.timestamp ?: "",
-                        messages = phoneMessages
-                    )
-                } else null
+            // Build from message cache
+            val messageCache = messageCache ?: buildMessageCache()
+            this.messageCache = messageCache
+
+            val conversations = messageCache.map { (phoneNumber, messages) ->
+                val lastMsg = messages.lastOrNull()
+                SmsConversation(
+                    phoneNumber = phoneNumber,
+                    lastMessage = lastMsg?.message ?: "",
+                    lastMessageTime = lastMsg?.timestamp ?: "",
+                    messages = messages
+                )
             }
+
+            conversationCache = conversations
+            conversations
         } catch (e: Exception) {
             Log.e("SmsStore", "Fehler beim Laden der Konversationen: ${e.message}")
             emptyList()
@@ -132,7 +180,11 @@ class SmsStore(context: Context) {
                     editor.remove(key)
                 }
             }
-            editor.apply()
+            editor.commit()
+
+            // Invalidate caches
+            messageCache = null
+            conversationCache = null
         } catch (e: Exception) {
             Log.e("SmsStore", "Fehler beim Löschen der SMS: ${e.message}")
         }

@@ -3,6 +3,8 @@ package com.securercs.messenger.contacts
 import android.content.Context
 import android.provider.ContactsContract
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class DeviceContact(
     val id: String,
@@ -12,8 +14,8 @@ data class DeviceContact(
 )
 
 class ContactsProvider(private val context: Context) {
-    fun getContacts(): List<DeviceContact> {
-        return try {
+    suspend fun getContacts(): List<DeviceContact> = withContext(Dispatchers.IO) {
+        return@withContext try {
             val contacts = mutableListOf<DeviceContact>()
             val contentResolver = context.contentResolver
 
@@ -38,7 +40,7 @@ class ContactsProvider(private val context: Context) {
 
                 if (idIndex < 0 || nameIndex < 0 || hasPhoneIndex < 0) {
                     Log.e("ContactsProvider", "Required columns not found in cursor")
-                    return emptyList()
+                    return@withContext emptyList()
                 }
 
                 while (c.moveToNext()) {

@@ -89,7 +89,12 @@ fun AppNavigation() {
 
             composable(Screen.Contacts.route) {
                 currentRoute = Screen.Contacts.route
-                ContactsScreen()
+                ContactsScreen(
+                    onContactClick = { phoneNumber, contactName ->
+                        val conversationId = "sms_$phoneNumber"
+                        navController.navigate(Screen.Chat.createRoute(conversationId))
+                    }
+                )
             }
 
             composable(Screen.Settings.route) {

@@ -46,6 +46,7 @@ import com.securercs.messenger.data.remote.sms.SmsClient
 import com.securercs.messenger.data.repository.MessengerRepository
 import com.securercs.messenger.ui.components.Avatar
 import com.securercs.messenger.ui.components.MessageBubble
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,16 +56,18 @@ fun ChatScreen(
     onBackClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val conversation = MessengerRepository.getConversationById(conversationId)
-    val messages = MessengerRepository.getMessagesForConversation(conversationId)
+    val conversation = remember { MessengerRepository.getConversationById(conversationId) }
+    val messages = remember { mutableStateOf(MessengerRepository.getMessagesForConversation(conversationId)) }
     var messageText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+    LaunchedEffect(conversationId) {
+        val updatedMessages = MessengerRepository.getMessagesForConversation(conversationId)
+        messages.value = updatedMessages
+        if (updatedMessages.isNotEmpty()) {
+            listState.animateScrollToItem(updatedMessages.size - 1)
         }
     }
 
@@ -141,7 +144,7 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 8.dp)
             ) {
-                items(messages) { message ->
+                items(messages.value, key = { it.id }) { message ->
                     MessageBubble(
                         content = message.content,
                         timestamp = message.timestamp,
@@ -184,15 +187,30 @@ fun ChatScreen(
                                 val smsClient = SmsClient(context)
                                 val phoneNumber = conversation.contactHandle
                                 scope.launch {
-                                    val result = smsClient.sendSms(phoneNumber, messageText)
-                                    result.onSuccess {
+                                    // Check if it's a test number
+                                    if (phoneNumber == "+TEST") {
+                                        // Send test message
                                         val smsStore = SmsStore(context)
-                                        smsStore.addSmsMessage(phoneNumber, messageText, isOutgoing = true)
-                                        snackbarHostState.showSnackbar("SMS gesendet")
+                                        val sentMessage = messageText
+                                        smsStore.addSmsMessage(phoneNumber, sentMessage, isOutgoing = true)
+                                        snackbarHostState.showSnackbar("Test-Nachricht gesendet")
                                         messageText = ""
-                                    }
-                                    result.onFailure { error ->
-                                        snackbarHostState.showSnackbar("SMS-Fehler: ${error.message}")
+
+                                        // Simulate response after 1 second
+                                        delay(1000)
+                                        val echoResponse = "Echo: $sentMessage"
+                                        smsStore.addSmsMessage(phoneNumber, echoResponse, isOutgoing = false)
+                                    } else {
+                                        val result = smsClient.sendSms(phoneNumber, messageText)
+                                        result.onSuccess {
+                                            val smsStore = SmsStore(context)
+                                            smsStore.addSmsMessage(phoneNumber, messageText, isOutgoing = true)
+                                            snackbarHostState.showSnackbar("SMS gesendet")
+                                            messageText = ""
+                                        }
+                                        result.onFailure { error ->
+                                            snackbarHostState.showSnackbar("SMS-Fehler: ${error.message}")
+                                        }
                                     }
                                 }
                             } else {

@@ -213,11 +213,6 @@ object MessengerRepository {
             }
         }
 
-        // Add demo conversations for testing (optional)
-        if (allConversations.isEmpty()) {
-            allConversations.addAll(demoConversations)
-        }
-
         return allConversations
     }
 
@@ -229,8 +224,50 @@ object MessengerRepository {
         return colors[input.hashCode() % colors.size]
     }
 
-    fun getConversationById(id: String): Conversation? =
-        demoConversations.find { it.id == id }
+    fun getConversationById(id: String): Conversation? {
+        // Check if it's an SMS conversation
+        if (id.startsWith("sms_") && appContext != null) {
+            try {
+                val phoneNumber = id.removePrefix("sms_")
+                val smsStore = SmsStore(appContext!!)
+                val smsConversations = smsStore.getSmsConversations()
+
+                val smsConv = smsConversations.find { it.phoneNumber == phoneNumber }
+                if (smsConv != null) {
+                    return Conversation(
+                        id = id,
+                        contactName = phoneNumber,
+                        contactHandle = phoneNumber,
+                        lastMessage = smsConv.lastMessage,
+                        lastMessageTime = smsConv.lastMessageTime,
+                        unreadCount = 0,
+                        service = "sms",
+                        avatarInitials = phoneNumber.takeLast(2).uppercase(),
+                        avatarColor = stringToColor(phoneNumber),
+                        isOnline = false,
+                    )
+                } else {
+                    // Create a new conversation for this phone number even if no messages exist
+                    return Conversation(
+                        id = id,
+                        contactName = phoneNumber,
+                        contactHandle = phoneNumber,
+                        lastMessage = "",
+                        lastMessageTime = "",
+                        unreadCount = 0,
+                        service = "sms",
+                        avatarInitials = phoneNumber.takeLast(2).uppercase(),
+                        avatarColor = stringToColor(phoneNumber),
+                        isOnline = false,
+                    )
+                }
+            } catch (e: Exception) {
+                return null
+            }
+        }
+
+        return demoConversations.find { it.id == id }
+    }
 
     fun getMessagesForConversation(conversationId: String): List<ChatMessage> {
         // Check if it's an SMS conversation
@@ -255,8 +292,8 @@ object MessengerRepository {
             }
         }
 
-        // Otherwise return demo messages
-        return if (conversationId == "conv_1") demoMessages else emptyList()
+        // Don't return demo messages - only show real conversations
+        return emptyList()
     }
 
     fun sendMessage(conversationId: String, content: String): ChatMessage {

@@ -26,6 +26,14 @@ class SmsStore(context: Context) {
     private val formatter = DateTimeFormatter.ofPattern("HH:mm")
     private var messageCache: Map<String, List<SmsMessage>>? = null
     private var conversationCache: List<SmsConversation>? = null
+    private val blockedNumbers = mutableSetOf<String>()
+    private val mutedNumbers = mutableSetOf<String>()
+
+    init {
+        // Load blocked/muted numbers from SharedPreferences
+        blockedNumbers.addAll(prefs.getStringSet("blocked_numbers", setOf()) ?: setOf())
+        mutedNumbers.addAll(prefs.getStringSet("muted_numbers", setOf()) ?: setOf())
+    }
 
     fun addSmsMessage(phoneNumber: String, message: String, isOutgoing: Boolean) {
         try {
@@ -214,4 +222,32 @@ class SmsStore(context: Context) {
             Log.e("SmsStore", "Fehler beim Löschen des SMS-Chats: ${e.message}")
         }
     }
+
+    fun blockNumber(phoneNumber: String) {
+        blockedNumbers.add(phoneNumber)
+        prefs.edit().putStringSet("blocked_numbers", blockedNumbers).commit()
+        Log.d("SmsStore", "Nummer blockiert: $phoneNumber")
+    }
+
+    fun unblockNumber(phoneNumber: String) {
+        blockedNumbers.remove(phoneNumber)
+        prefs.edit().putStringSet("blocked_numbers", blockedNumbers).commit()
+        Log.d("SmsStore", "Blockierung aufgehoben: $phoneNumber")
+    }
+
+    fun isBlocked(phoneNumber: String): Boolean = blockedNumbers.contains(phoneNumber)
+
+    fun muteNumber(phoneNumber: String) {
+        mutedNumbers.add(phoneNumber)
+        prefs.edit().putStringSet("muted_numbers", mutedNumbers).commit()
+        Log.d("SmsStore", "Nummer stummgeschaltet: $phoneNumber")
+    }
+
+    fun unmuteNumber(phoneNumber: String) {
+        mutedNumbers.remove(phoneNumber)
+        prefs.edit().putStringSet("muted_numbers", mutedNumbers).commit()
+        Log.d("SmsStore", "Stummschaltung aufgehoben: $phoneNumber")
+    }
+
+    fun isMuted(phoneNumber: String): Boolean = mutedNumbers.contains(phoneNumber)
 }

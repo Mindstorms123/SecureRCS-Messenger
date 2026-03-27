@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-dir name="cache" path="." />
+    <files-dir name="files" path="." />
+    <external-files-dir name="external_files" path="." />
+    <external-cache-dir name="external_cache" path="." />
+</paths>

@@ -26,7 +26,10 @@ import com.securercs.messenger.ui.screens.chat.ChatScreen
 import com.securercs.messenger.ui.screens.contacts.ContactsScreen
 import com.securercs.messenger.ui.screens.conversations.ConversationsScreen
 import com.securercs.messenger.ui.screens.login.LoginScreen
+import com.securercs.messenger.ui.screens.settings.DiscordSettingsScreen
+import com.securercs.messenger.ui.screens.settings.MatrixSettingsScreen
 import com.securercs.messenger.ui.screens.settings.SettingsScreen
+import com.securercs.messenger.ui.screens.settings.SlackSettingsScreen
 
 sealed class Screen(val route: String) {
     object Login : Screen("login")
@@ -36,6 +39,9 @@ sealed class Screen(val route: String) {
     }
     object Contacts : Screen("contacts")
     object Settings : Screen("settings")
+    object MatrixSettings : Screen("settings/matrix")
+    object DiscordSettings : Screen("settings/discord")
+    object SlackSettings : Screen("settings/slack")
 }
 
 @Composable
@@ -88,7 +94,35 @@ fun AppNavigation() {
 
             composable(Screen.Settings.route) {
                 currentRoute = Screen.Settings.route
-                SettingsScreen()
+                SettingsScreen(
+                    onMatrixClick = { navController.navigate(Screen.MatrixSettings.route) },
+                    onDiscordClick = { navController.navigate(Screen.DiscordSettings.route) },
+                    onSlackClick = { navController.navigate(Screen.SlackSettings.route) },
+                )
+            }
+
+            composable(Screen.MatrixSettings.route) {
+                currentRoute = Screen.MatrixSettings.route
+                MatrixSettingsScreen(
+                    onBackClick = { navController.navigateUp() },
+                    onSuccess = { navController.navigateUp() }
+                )
+            }
+
+            composable(Screen.DiscordSettings.route) {
+                currentRoute = Screen.DiscordSettings.route
+                DiscordSettingsScreen(
+                    onBackClick = { navController.navigateUp() },
+                    onSuccess = { navController.navigateUp() }
+                )
+            }
+
+            composable(Screen.SlackSettings.route) {
+                currentRoute = Screen.SlackSettings.route
+                SlackSettingsScreen(
+                    onBackClick = { navController.navigateUp() },
+                    onSuccess = { navController.navigateUp() }
+                )
             }
         }
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.securercs.messenger.data.model.ChatMessage
 import com.securercs.messenger.data.model.Conversation
 import com.securercs.messenger.data.preferences.SmsStore
 import com.securercs.messenger.data.remote.sms.SmsClient
@@ -56,34 +57,39 @@ fun ChatScreen(
     onBackClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val conversation = remember { MessengerRepository.getConversationById(conversationId) }
-    val messages = remember { mutableStateOf(MessengerRepository.getMessagesForConversation(conversationId)) }
+    val conversation = remember { mutableStateOf<Conversation?>(null) }
+    val messages = remember { mutableStateOf(emptyList<ChatMessage>()) }
     var messageText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(conversationId) {
-        val updatedMessages = MessengerRepository.getMessagesForConversation(conversationId)
-        messages.value = updatedMessages
-        if (updatedMessages.isNotEmpty()) {
-            listState.animateScrollToItem(updatedMessages.size - 1)
+        // Load conversation and messages
+        val conv = MessengerRepository.getConversationById(conversationId)
+        conversation.value = conv
+
+        val msgs = MessengerRepository.getMessagesForConversation(conversationId)
+        messages.value = msgs
+
+        if (msgs.isNotEmpty()) {
+            listState.animateScrollToItem(msgs.size - 1)
         }
     }
 
-    if (conversation == null) {
+    if (conversation.value == null) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Konversation nicht gefunden")
+            Text("Lädt Konversation...")
         }
         return
     }
 
-    val serviceColor = MessengerRepository.getServiceColor(conversation.service)
-    val isSms = conversation.service == "sms" || conversationId.startsWith("sms_")
+    val serviceColor = MessengerRepository.getServiceColor(conversation.value!!.service)
+    val isSms = conversation.value!!.service == "sms" || conversationId.startsWith("sms_")
 
     Scaffold(
         topBar = {
@@ -94,27 +100,29 @@ fun ChatScreen(
                     }
                 },
                 title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Avatar(
-                            initials = conversation.avatarInitials,
-                            backgroundColor = conversation.avatarColor,
-                            size = 36.dp
-                        )
-                        Column {
-                            Text(
-                                text = conversation.contactName,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
+                    conversation.value?.let { conv ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Avatar(
+                                initials = conv.avatarInitials,
+                                backgroundColor = conv.avatarColor,
+                                size = 36.dp
                             )
-                            Text(
-                                text = conversation.service.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Column {
+                                Text(
+                                    text = conv.contactName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = conv.service.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 },
@@ -185,7 +193,7 @@ fun ChatScreen(
                             if (isSms) {
                                 // Send SMS
                                 val smsClient = SmsClient(context)
-                                val phoneNumber = conversation.contactHandle
+                                val phoneNumber = conversation.value!!.contactHandle
                                 scope.launch {
                                     // Check if it's a test number
                                     if (phoneNumber == "+TEST") {

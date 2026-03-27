@@ -1,6 +1,7 @@
 package com.securercs.messenger.data.repository
 
 import android.content.Context
+import android.util.Log
 import com.securercs.messenger.data.model.ChatMessage
 import com.securercs.messenger.data.model.Conversation
 import com.securercs.messenger.data.model.MessageStatus
@@ -221,49 +222,54 @@ object MessengerRepository {
             0xFF7C3AED, 0xFF0EA5E9, 0xFF059669, 0xFFF59E0B,
             0xFFEC4899, 0xFF6366F1, 0xFFE11D48, 0xFF14B8A6
         )
-        return colors[input.hashCode() % colors.size]
+        // hashCode() can be negative, so use Math.abs()
+        return colors[Math.abs(input.hashCode()) % colors.size]
     }
 
     fun getConversationById(id: String): Conversation? {
         // Check if it's an SMS conversation
-        if (id.startsWith("sms_") && appContext != null) {
-            try {
-                val phoneNumber = id.removePrefix("sms_")
-                val smsStore = SmsStore(appContext!!)
-                val smsConversations = smsStore.getSmsConversations()
+        if (id.startsWith("sms_")) {
+            val phoneNumber = id.removePrefix("sms_")
 
-                val smsConv = smsConversations.find { it.phoneNumber == phoneNumber }
-                if (smsConv != null) {
-                    return Conversation(
-                        id = id,
-                        contactName = phoneNumber,
-                        contactHandle = phoneNumber,
-                        lastMessage = smsConv.lastMessage,
-                        lastMessageTime = smsConv.lastMessageTime,
-                        unreadCount = 0,
-                        service = "sms",
-                        avatarInitials = phoneNumber.takeLast(2).uppercase(),
-                        avatarColor = stringToColor(phoneNumber),
-                        isOnline = false,
-                    )
-                } else {
-                    // Create a new conversation for this phone number even if no messages exist
-                    return Conversation(
-                        id = id,
-                        contactName = phoneNumber,
-                        contactHandle = phoneNumber,
-                        lastMessage = "",
-                        lastMessageTime = "",
-                        unreadCount = 0,
-                        service = "sms",
-                        avatarInitials = phoneNumber.takeLast(2).uppercase(),
-                        avatarColor = stringToColor(phoneNumber),
-                        isOnline = false,
-                    )
+            // Try to load from SMS store if available
+            if (appContext != null) {
+                try {
+                    val smsStore = SmsStore(appContext!!)
+                    val smsConversations = smsStore.getSmsConversations()
+                    val smsConv = smsConversations.find { it.phoneNumber == phoneNumber }
+
+                    if (smsConv != null) {
+                        return Conversation(
+                            id = id,
+                            contactName = phoneNumber,
+                            contactHandle = phoneNumber,
+                            lastMessage = smsConv.lastMessage,
+                            lastMessageTime = smsConv.lastMessageTime,
+                            unreadCount = 0,
+                            service = "sms",
+                            avatarInitials = phoneNumber.takeLast(2).uppercase(),
+                            avatarColor = stringToColor(phoneNumber),
+                            isOnline = false,
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.w("MessengerRepository", "Error loading SMS conversation: ${e.message}")
                 }
-            } catch (e: Exception) {
-                return null
             }
+
+            // Always create a new empty conversation for SMS numbers, even if no messages exist
+            return Conversation(
+                id = id,
+                contactName = phoneNumber,
+                contactHandle = phoneNumber,
+                lastMessage = "",
+                lastMessageTime = "",
+                unreadCount = 0,
+                service = "sms",
+                avatarInitials = phoneNumber.takeLast(2).uppercase(),
+                avatarColor = stringToColor(phoneNumber),
+                isOnline = false,
+            )
         }
 
         return demoConversations.find { it.id == id }

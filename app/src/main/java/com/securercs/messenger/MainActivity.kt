@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.securercs.messenger.data.repository.MessengerRepository
 import com.securercs.messenger.ui.navigation.AppNavigation
 import com.securercs.messenger.ui.theme.SecureRCSMessengerTheme
 
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        MessengerRepository.init(this)
         requestPermissions()
         setContent {
             SecureRCSMessengerTheme {

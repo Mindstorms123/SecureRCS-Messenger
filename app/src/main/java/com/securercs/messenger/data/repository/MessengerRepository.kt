@@ -1,15 +1,22 @@
 package com.securercs.messenger.data.repository
 
+import android.content.Context
 import com.securercs.messenger.data.model.ChatMessage
 import com.securercs.messenger.data.model.Conversation
 import com.securercs.messenger.data.model.MessageStatus
 import com.securercs.messenger.data.model.ServiceAccount
+import com.securercs.messenger.data.preferences.SmsStore
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 object MessengerRepository {
     private val formatter = DateTimeFormatter.ofPattern("HH:mm")
     private val dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    private var appContext: Context? = null
+
+    fun init(context: Context) {
+        appContext = context
+    }
 
     // Demo Konversationen
     private val demoConversations = listOf(
@@ -173,12 +180,82 @@ object MessengerRepository {
         ),
     )
 
-    fun getConversations(): List<Conversation> = demoConversations
+    fun getConversations(): List<Conversation> {
+        val allConversations = mutableListOf<Conversation>()
+
+        // Add SMS conversations first
+        if (appContext != null) {
+            try {
+                val smsStore = SmsStore(appContext!!)
+                val smsConversations = smsStore.getSmsConversations()
+
+                for (smsConv in smsConversations) {
+                    val initials = smsConv.phoneNumber.takeLast(2).uppercase()
+                    val color = stringToColor(smsConv.phoneNumber)
+
+                    allConversations.add(
+                        Conversation(
+                            id = "sms_${smsConv.phoneNumber}",
+                            contactName = smsConv.phoneNumber,
+                            contactHandle = smsConv.phoneNumber,
+                            lastMessage = smsConv.lastMessage,
+                            lastMessageTime = smsConv.lastMessageTime,
+                            unreadCount = 0,
+                            service = "sms",
+                            avatarInitials = initials,
+                            avatarColor = color,
+                            isOnline = false,
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                // SMS loading failed
+            }
+        }
+
+        // Add demo conversations for testing (optional)
+        if (allConversations.isEmpty()) {
+            allConversations.addAll(demoConversations)
+        }
+
+        return allConversations
+    }
+
+    private fun stringToColor(input: String): Long {
+        val colors = listOf(
+            0xFF7C3AED, 0xFF0EA5E9, 0xFF059669, 0xFFF59E0B,
+            0xFFEC4899, 0xFF6366F1, 0xFFE11D48, 0xFF14B8A6
+        )
+        return colors[input.hashCode() % colors.size]
+    }
 
     fun getConversationById(id: String): Conversation? =
         demoConversations.find { it.id == id }
 
     fun getMessagesForConversation(conversationId: String): List<ChatMessage> {
+        // Check if it's an SMS conversation
+        if (conversationId.startsWith("sms_") && appContext != null) {
+            try {
+                val phoneNumber = conversationId.removePrefix("sms_")
+                val smsStore = SmsStore(appContext!!)
+                val smsMessages = smsStore.getSmsMessages(phoneNumber)
+
+                return smsMessages.map { sms ->
+                    ChatMessage(
+                        id = sms.id,
+                        content = sms.message,
+                        timestamp = sms.timestamp,
+                        isOutgoing = sms.isOutgoing,
+                        status = if (sms.isOutgoing) MessageStatus.SENT else MessageStatus.READ,
+                        service = "sms"
+                    )
+                }
+            } catch (e: Exception) {
+                return emptyList()
+            }
+        }
+
+        // Otherwise return demo messages
         return if (conversationId == "conv_1") demoMessages else emptyList()
     }
 

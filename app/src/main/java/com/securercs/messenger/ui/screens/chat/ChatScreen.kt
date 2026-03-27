@@ -1,5 +1,6 @@
 package com.securercs.messenger.ui.screens.chat
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -30,15 +33,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.securercs.messenger.data.model.Conversation
+import com.securercs.messenger.data.preferences.SmsStore
+import com.securercs.messenger.data.remote.sms.SmsClient
 import com.securercs.messenger.data.repository.MessengerRepository
 import com.securercs.messenger.ui.components.Avatar
 import com.securercs.messenger.ui.components.MessageBubble
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,10 +54,13 @@ fun ChatScreen(
     conversationId: String,
     onBackClick: () -> Unit,
 ) {
+    val context = LocalContext.current
     val conversation = MessengerRepository.getConversationById(conversationId)
     val messages = MessengerRepository.getMessagesForConversation(conversationId)
     var messageText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -69,6 +80,7 @@ fun ChatScreen(
     }
 
     val serviceColor = MessengerRepository.getServiceColor(conversation.service)
+    val isSms = conversation.service == "sms" || conversationId.startsWith("sms_")
 
     Scaffold(
         topBar = {
@@ -112,7 +124,8 @@ fun ChatScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -166,8 +179,27 @@ fun ChatScreen(
                 IconButton(
                     onClick = {
                         if (messageText.isNotEmpty()) {
-                            MessengerRepository.sendMessage(conversationId, messageText)
-                            messageText = ""
+                            if (isSms) {
+                                // Send SMS
+                                val smsClient = SmsClient(context)
+                                val phoneNumber = conversation.contactHandle
+                                scope.launch {
+                                    val result = smsClient.sendSms(phoneNumber, messageText)
+                                    result.onSuccess {
+                                        val smsStore = SmsStore(context)
+                                        smsStore.addSmsMessage(phoneNumber, messageText, isOutgoing = true)
+                                        snackbarHostState.showSnackbar("SMS gesendet")
+                                        messageText = ""
+                                    }
+                                    result.onFailure { error ->
+                                        snackbarHostState.showSnackbar("SMS-Fehler: ${error.message}")
+                                    }
+                                }
+                            } else {
+                                // Send via other service
+                                MessengerRepository.sendMessage(conversationId, messageText)
+                                messageText = ""
+                            }
                         }
                     }
                 ) {

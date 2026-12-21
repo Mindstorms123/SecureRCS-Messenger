@@ -1,43 +1,38 @@
-# SecureRCS-Messenger
+# SecureRCS Messenger
 
-Privacy-first messenger that keeps all processing local, bridges Matrix/RCS and other services, and always warns users about the risks of each network.
+An Android messenger I'm building in Kotlin with Jetpack Compose.
+Today it works as an **SMS client**. The long-term goal is a privacy-first messenger with end-to-end encryption and RCS support.
 
-## What is provided?
+> **Status: work in progress.** I use it on my own phone for SMS. Everything beyond SMS is experimental or still planned.
 
-- **Lokaler Dienst**: Keine externen Aufrufe – Nachrichten, Protokolle und Warnungen verbleiben lokal.
-- **Matrix- und RCS-Basis**: Dedizierte Connectoren plus generische Third-Party-Connectoren, um weitere Dienste lokal einzubinden (E-Mail, Discord, Slack, Telegram, WhatsApp – alles lokal simuliert).
-- **Risikohinweise**: Vor der Nutzung eines Dienstes muss der Nutzer die hinterlegten Risiken bestätigen (z. B. fehlende E2EE bei SMS/RCS, Metadatenabfluss bei proprietären Netzen).
-- **Bridging**: Nachrichten können von einem Dienst an andere weitergereicht werden (z. B. Matrix → RCS/WhatsApp), solange der Nutzer die Risiken bestätigt hat.
+## What works today
 
-## Usage (Demo)
+- **Receive SMS** – incoming messages appear in the app and trigger a notification.
+- **Send SMS** – long messages are split automatically.
+- **Send MMS** – attach a photo from the camera or the gallery.
+- **Conversations** – chat list, chat view, mark all as read, delete a chat.
+- **Contacts** – contacts from the phone with search; call a contact from the app.
 
-1. Voraussetzungen: Python 3 (keine externen Abhängigkeiten).
-2. Ausführen der Demo:
+## Experimental
 
-```bash
-python messenger.py
-```
+- **Matrix, Discord and Slack** – settings screens and API clients exist, but they are not tested end to end yet.
+- **Credentials** – access tokens for these services are stored encrypted on the device (`EncryptedSharedPreferences`, AES-256).
 
-Die Demo:
+## Not there yet
 
-- zeigt alle bekannten Risiken,
-- erzwingt eine Bestätigung bevor eine riskante Verbindung (z. B. WhatsApp) genutzt wird,
-- sendet eine Matrix-Nachricht über die eingerichteten Bridges (RCS, E-Mail, Discord, Slack, Telegram, WhatsApp) und protokolliert alles lokal.
+- End-to-end encryption for messages
+- RCS
+- Working as the phone's default SMS app – the app runs alongside the system SMS app and keeps its own copy of the messages
+- Encrypted storage for the SMS themselves (they are kept in the app's private storage)
 
-Die komplette Historie (Inbox/Outbox/Audit) wird am Ende der Demo ausgegeben und verbleibt ausschließlich auf dem lokalen System.
+## Build and run
 
-## Android-App (Android Studio)
+Requirements: Android Studio, a phone with Android 7.0 (API 24) or newer and a SIM card.
 
-Zusätzlich zur Python-Demo liegt nun ein komplettes Android-Studio-Projekt bei (`app`‑Modul, Jetpack Compose UI). Die App arbeitet rein lokal, zeigt alle Risiken an, erzwingt deren Bestätigung und erlaubt das Senden/Bridgen von Nachrichten zwischen Matrix, RCS und WhatsApp (lokale Simulation ohne Netzwerkzugriff).
+1. Open the project in Android Studio.
+2. Run the `app` configuration on your phone.
+3. Allow the SMS, contacts and notification permissions when the app asks.
 
-### Öffnen und Bauen
+## About `messenger.py`
 
-1. Projektordner in Android Studio öffnen.
-2. Android SDK 34 installieren/auswählen.
-3. Sync ausführen und danach `app` auf ein Gerät oder Emulator deployen (`Run > Run 'app'`).
-
-### Hinweise
-
-- Mindest-SDK: 24, Ziel-SDK: 34.
-- Compose-Material3 Oberfläche, keine externen Netzwerk- oder Backend-Abhängigkeiten.
-- Lokal gespeicherte Historie (Inbox/Outbox) und Audit-Log sind nur pro App-Sitzung im Speicher vorhanden und verlassen das Gerät nicht.
+The repository started as a small Python demo of the idea: warn the user about the privacy risks of each network before sending, and keep everything local. The Android app grew out of it; the demo is kept for reference.

@@ -21,3 +21,6 @@
 *.jks
 *.keystore
 *.keystore.lock
+
+# Heap-Dumps von Android Studio / Gradle
+*.hprof

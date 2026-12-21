@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +57,9 @@ class SettingsViewModel : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onMatrixClick: () -> Unit = {},
+    onDiscordClick: () -> Unit = {},
+    onSlackClick: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory())
 ) {
     val services by viewModel.services.collectAsState()
@@ -85,6 +89,39 @@ fun SettingsScreen(
 
             items(services) { service ->
                 ConnectedServiceCard(service)
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "Verfügbare Dienste",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            item {
+                ServiceConnectCard(
+                    name = "Matrix",
+                    description = "Element, Synapse, Dekko",
+                    onClick = onMatrixClick
+                )
+            }
+
+            item {
+                ServiceConnectCard(
+                    name = "Discord",
+                    description = "Discord Bot API",
+                    onClick = onDiscordClick
+                )
+            }
+
+            item {
+                ServiceConnectCard(
+                    name = "Slack",
+                    description = "Slack Bot & Webhooks",
+                    onClick = onSlackClick
+                )
             }
 
             item {
@@ -173,6 +210,57 @@ fun ConnectedServiceCard(
                     contentDescription = "Verbunden",
                     tint = MaterialTheme.colorScheme.primary,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun ServiceConnectCard(
+    name: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Button(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Verbinden")
             }
         }
     }

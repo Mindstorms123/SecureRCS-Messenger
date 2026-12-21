@@ -11,10 +11,12 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.securercs.messenger.NavigationState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHost
 import androidx.navigation.NavHostController
@@ -26,7 +28,10 @@ import com.securercs.messenger.ui.screens.chat.ChatScreen
 import com.securercs.messenger.ui.screens.contacts.ContactsScreen
 import com.securercs.messenger.ui.screens.conversations.ConversationsScreen
 import com.securercs.messenger.ui.screens.login.LoginScreen
+import com.securercs.messenger.ui.screens.settings.DiscordSettingsScreen
+import com.securercs.messenger.ui.screens.settings.MatrixSettingsScreen
 import com.securercs.messenger.ui.screens.settings.SettingsScreen
+import com.securercs.messenger.ui.screens.settings.SlackSettingsScreen
 
 sealed class Screen(val route: String) {
     object Login : Screen("login")
@@ -36,6 +41,9 @@ sealed class Screen(val route: String) {
     }
     object Contacts : Screen("contacts")
     object Settings : Screen("settings")
+    object MatrixSettings : Screen("settings/matrix")
+    object DiscordSettings : Screen("settings/discord")
+    object SlackSettings : Screen("settings/slack")
 }
 
 @Composable
@@ -45,6 +53,17 @@ fun AppNavigation() {
     val startDestination = if (connectedServices.isEmpty()) Screen.Login.route else Screen.Conversations.route
 
     var currentRoute by remember { mutableStateOf(startDestination) }
+
+    // Handle notification click navigation
+    LaunchedEffect(NavigationState.conversationIdToOpen) {
+        NavigationState.conversationIdToOpen?.let { conversationId ->
+            navController.navigate(Screen.Chat.createRoute(conversationId)) {
+                popUpTo(Screen.Conversations.route) { saveState = true }
+                launchSingleTop = true
+            }
+            NavigationState.conversationIdToOpen = null
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -83,12 +102,45 @@ fun AppNavigation() {
 
             composable(Screen.Contacts.route) {
                 currentRoute = Screen.Contacts.route
-                ContactsScreen()
+                ContactsScreen(
+                    onContactClick = { phoneNumber, contactName ->
+                        val conversationId = "sms_$phoneNumber"
+                        navController.navigate(Screen.Chat.createRoute(conversationId))
+                    }
+                )
             }
 
             composable(Screen.Settings.route) {
                 currentRoute = Screen.Settings.route
-                SettingsScreen()
+                SettingsScreen(
+                    onMatrixClick = { navController.navigate(Screen.MatrixSettings.route) },
+                    onDiscordClick = { navController.navigate(Screen.DiscordSettings.route) },
+                    onSlackClick = { navController.navigate(Screen.SlackSettings.route) },
+                )
+            }
+
+            composable(Screen.MatrixSettings.route) {
+                currentRoute = Screen.MatrixSettings.route
+                MatrixSettingsScreen(
+                    onBackClick = { navController.navigateUp() },
+                    onSuccess = { navController.navigateUp() }
+                )
+            }
+
+            composable(Screen.DiscordSettings.route) {
+                currentRoute = Screen.DiscordSettings.route
+                DiscordSettingsScreen(
+                    onBackClick = { navController.navigateUp() },
+                    onSuccess = { navController.navigateUp() }
+                )
+            }
+
+            composable(Screen.SlackSettings.route) {
+                currentRoute = Screen.SlackSettings.route
+                SlackSettingsScreen(
+                    onBackClick = { navController.navigateUp() },
+                    onSuccess = { navController.navigateUp() }
+                )
             }
         }
 

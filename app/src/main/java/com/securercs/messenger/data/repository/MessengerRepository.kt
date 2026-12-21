@@ -1,15 +1,23 @@
 package com.securercs.messenger.data.repository
 
+import android.content.Context
+import android.util.Log
 import com.securercs.messenger.data.model.ChatMessage
 import com.securercs.messenger.data.model.Conversation
 import com.securercs.messenger.data.model.MessageStatus
 import com.securercs.messenger.data.model.ServiceAccount
+import com.securercs.messenger.data.preferences.SmsStore
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 object MessengerRepository {
     private val formatter = DateTimeFormatter.ofPattern("HH:mm")
     private val dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    private var appContext: Context? = null
+
+    fun init(context: Context) {
+        appContext = context
+    }
 
     // Demo Konversationen
     private val demoConversations = listOf(
@@ -173,13 +181,125 @@ object MessengerRepository {
         ),
     )
 
-    fun getConversations(): List<Conversation> = demoConversations
+    fun getConversations(): List<Conversation> {
+        val allConversations = mutableListOf<Conversation>()
 
-    fun getConversationById(id: String): Conversation? =
-        demoConversations.find { it.id == id }
+        // Add SMS conversations first
+        if (appContext != null) {
+            try {
+                val smsStore = SmsStore(appContext!!)
+                val smsConversations = smsStore.getSmsConversations()
+
+                for (smsConv in smsConversations) {
+                    val initials = smsConv.phoneNumber.takeLast(2).uppercase()
+                    val color = stringToColor(smsConv.phoneNumber)
+
+                    allConversations.add(
+                        Conversation(
+                            id = "sms_${smsConv.phoneNumber}",
+                            contactName = smsConv.phoneNumber,
+                            contactHandle = smsConv.phoneNumber,
+                            lastMessage = smsConv.lastMessage,
+                            lastMessageTime = smsConv.lastMessageTime,
+                            unreadCount = 0,
+                            service = "sms",
+                            avatarInitials = initials,
+                            avatarColor = color,
+                            isOnline = false,
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                // SMS loading failed
+            }
+        }
+
+        return allConversations
+    }
+
+    private fun stringToColor(input: String): Long {
+        val colors = listOf(
+            0xFF7C3AED, 0xFF0EA5E9, 0xFF059669, 0xFFF59E0B,
+            0xFFEC4899, 0xFF6366F1, 0xFFE11D48, 0xFF14B8A6
+        )
+        // hashCode() can be negative, so use Math.abs()
+        return colors[Math.abs(input.hashCode()) % colors.size]
+    }
+
+    fun getConversationById(id: String): Conversation? {
+        // Check if it's an SMS conversation
+        if (id.startsWith("sms_")) {
+            val phoneNumber = id.removePrefix("sms_")
+
+            // Try to load from SMS store if available
+            if (appContext != null) {
+                try {
+                    val smsStore = SmsStore(appContext!!)
+                    val smsConversations = smsStore.getSmsConversations()
+                    val smsConv = smsConversations.find { it.phoneNumber == phoneNumber }
+
+                    if (smsConv != null) {
+                        return Conversation(
+                            id = id,
+                            contactName = phoneNumber,
+                            contactHandle = phoneNumber,
+                            lastMessage = smsConv.lastMessage,
+                            lastMessageTime = smsConv.lastMessageTime,
+                            unreadCount = 0,
+                            service = "sms",
+                            avatarInitials = phoneNumber.takeLast(2).uppercase(),
+                            avatarColor = stringToColor(phoneNumber),
+                            isOnline = false,
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.w("MessengerRepository", "Error loading SMS conversation: ${e.message}")
+                }
+            }
+
+            // Always create a new empty conversation for SMS numbers, even if no messages exist
+            return Conversation(
+                id = id,
+                contactName = phoneNumber,
+                contactHandle = phoneNumber,
+                lastMessage = "",
+                lastMessageTime = "",
+                unreadCount = 0,
+                service = "sms",
+                avatarInitials = phoneNumber.takeLast(2).uppercase(),
+                avatarColor = stringToColor(phoneNumber),
+                isOnline = false,
+            )
+        }
+
+        return demoConversations.find { it.id == id }
+    }
 
     fun getMessagesForConversation(conversationId: String): List<ChatMessage> {
-        return if (conversationId == "conv_1") demoMessages else emptyList()
+        // Check if it's an SMS conversation
+        if (conversationId.startsWith("sms_") && appContext != null) {
+            try {
+                val phoneNumber = conversationId.removePrefix("sms_")
+                val smsStore = SmsStore(appContext!!)
+                val smsMessages = smsStore.getSmsMessages(phoneNumber)
+
+                return smsMessages.map { sms ->
+                    ChatMessage(
+                        id = sms.id,
+                        content = sms.message,
+                        timestamp = sms.timestamp,
+                        isOutgoing = sms.isOutgoing,
+                        status = if (sms.isOutgoing) MessageStatus.SENT else MessageStatus.READ,
+                        service = "sms"
+                    )
+                }
+            } catch (e: Exception) {
+                return emptyList()
+            }
+        }
+
+        // Don't return demo messages - only show real conversations
+        return emptyList()
     }
 
     fun sendMessage(conversationId: String, content: String): ChatMessage {
